@@ -1,0 +1,51 @@
+@import 'tailwindcss';
+
+/* Aplay tokens: warm paper and a clay accent, so it doesn't read as another blue dashboard. */
+:root {
+  --canvas: #faf8f5;
+  --surface: #ffffff;
+  --ink: #1f1b16;
+  --muted: #6b6259;
+  --line: #e6dfd6;
+  --accent: #a2482b;
+  --accent-soft: #f6e6df;
+  --on-accent: #ffffff;
+  --ok: #2f6b3a;
+  --danger: #b3261e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #171411;
+    --surface: #201c18;
+    --ink: #efe9e2;
+    --muted: #a99f94;
+    --line: #3a332c;
+    --accent: #f0a183;
+    --accent-soft: #3a2620;
+    --on-accent: #1f1b16;
+    --ok: #8fd19a;
+    --danger: #ff8a80;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-ok: var(--ok);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+}
