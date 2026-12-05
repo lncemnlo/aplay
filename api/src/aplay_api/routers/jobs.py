@@ -37,12 +37,14 @@ def get_job(job_id: int, session: SessionDep):
     return _get_or_404(session, job_id)
 
 
-@router.post("", response_model=JobOut, status_code=status.HTTP_201_CREATED)
-def create_job(payload: JobCreate, session: SessionDep):
+def _fields(payload: JobCreate) -> dict:
     data = payload.model_dump()
     data["source_url"] = str(payload.source_url) if payload.source_url else None
-    job = Job(**data)
-    session.add(job)
+    return data
+
+
+def _commit(session: Session) -> None:
+    """Commit, turning a repeated posting link (FR-06) into a 409 the user can act on."""
     try:
         session.commit()
     except IntegrityError as exc:
@@ -53,8 +55,32 @@ def create_job(payload: JobCreate, session: SessionDep):
                 "You're already tracking a job with this link.",
             ) from exc
         raise
+
+
+@router.post("", response_model=JobOut, status_code=status.HTTP_201_CREATED)
+def create_job(payload: JobCreate, session: SessionDep):
+    job = Job(**_fields(payload))
+    session.add(job)
+    _commit(session)
     session.refresh(job)
     return job
+
+
+@router.put("/{job_id}", response_model=JobOut)
+def edit_job(job_id: int, payload: JobCreate, session: SessionDep):
+    """Replace the job's details. Status and the applied date only change through /status."""
+    job = _get_or_404(session, job_id)
+    for field, value in _fields(payload).items():
+        setattr(job, field, value)
+    _commit(session)
+    session.refresh(job)
+    return job
+
+
+@router.delete("/{job_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_job(job_id: int, session: SessionDep) -> None:
+    session.delete(_get_or_404(session, job_id))
+    session.commit()
 
 
 @router.patch("/{job_id}/status", response_model=JobOut)

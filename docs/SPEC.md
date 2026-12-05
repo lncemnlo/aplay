@@ -75,7 +75,8 @@ skills id, name (unique, case-insensitive)                     (M1)
 | POST | `/api/jobs` | Add a job | M0 |
 | GET | `/api/jobs/{id}` | One job | M0 |
 | PATCH | `/api/jobs/{id}/status` | Change status | M0 |
-| PUT | `/api/jobs/{id}` | Edit a job | M1 |
+| PUT | `/api/jobs/{id}` | Edit a job (status and applied date stay as they are) | M1 |
+| DELETE | `/api/jobs/{id}` | Delete a job | M1 |
 | POST | `/api/extract` | Posting text → suggested fields | M1 |
 | GET/PUT | `/api/skills` | Your skills list | M1 |
 | GET | `/api/jobs/{id}/fit` | Matches and gaps | M1 |

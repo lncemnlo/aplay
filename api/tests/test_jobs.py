@@ -114,6 +114,75 @@ def test_unknown_job_and_unknown_status(client):
     assert response.status_code == 422
 
 
+def test_edits_a_job_and_keeps_its_status(client):
+    created = client.post("/api/jobs", json=job()).json()
+    applied = client.patch(f"/api/jobs/{created['id']}/status", json={"status": "applied"}).json()
+
+    response = client.put(
+        f"/api/jobs/{created['id']}",
+        json=job(title="  Junior Backend Developer ", pay_max=50000, stack=["Python", "python"]),
+    )
+
+    assert response.status_code == 200
+    edited = response.json()
+    assert edited["title"] == "Junior Backend Developer"
+    assert edited["pay_max"] == 50000
+    assert edited["stack"] == ["Python"]
+    # Status and the applied date only change through PATCH /status.
+    assert edited["status"] == "applied"
+    assert edited["applied_on"] == applied["applied_on"]
+    assert client.get(f"/api/jobs/{created['id']}").json() == edited
+
+
+def test_editing_uses_the_same_rules_as_adding(client):
+    created = client.post("/api/jobs", json=job()).json()
+
+    response = client.put(f"/api/jobs/{created['id']}", json=job(company="  "))
+
+    assert response.status_code == 422
+    assert response.json()["errors"]["company"] == "Enter the company name."
+    assert client.get(f"/api/jobs/{created['id']}").json()["company"] == "Proseso Consulting"
+
+
+def test_editing_can_clear_optional_fields_and_keep_its_own_link(client):
+    created = client.post("/api/jobs", json=job(notes="Ask about the HMO")).json()
+
+    edited = client.put(f"/api/jobs/{created['id']}", json=job(notes="  ", location="")).json()
+
+    assert edited["notes"] is None
+    assert edited["location"] is None
+    assert edited["source_url"] == created["source_url"]  # saving its own link isn't a duplicate
+
+
+def test_editing_to_another_jobs_link_is_refused(client):
+    client.post("/api/jobs", json=job(source_url="https://ph.jobstreet.com/job/1"))
+    second = client.post("/api/jobs", json=job(source_url="https://ph.jobstreet.com/job/2")).json()
+
+    response = client.put(
+        f"/api/jobs/{second['id']}", json=job(source_url="https://ph.jobstreet.com/job/1")
+    )
+
+    assert response.status_code == 409
+    assert response.json()["message"] == "You're already tracking a job with this link."
+    assert client.get(f"/api/jobs/{second['id']}").json()["source_url"].endswith("/job/2")
+
+
+def test_deletes_a_job(client):
+    created = client.post("/api/jobs", json=job()).json()
+
+    assert client.delete(f"/api/jobs/{created['id']}").status_code == 204
+
+    assert client.get(f"/api/jobs/{created['id']}").status_code == 404
+    assert client.get("/api/jobs").json() == []
+    # The link is free again once the job is gone.
+    assert client.post("/api/jobs", json=job()).status_code == 201
+
+
+def test_editing_or_deleting_an_unknown_job_is_not_found(client):
+    assert client.put("/api/jobs/999", json=job()).status_code == 404
+    assert client.delete("/api/jobs/999").status_code == 404
+
+
 def test_the_database_enforces_the_pay_range(session):
     with pytest.raises(IntegrityError):
         session.execute(
