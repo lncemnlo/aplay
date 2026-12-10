@@ -81,6 +81,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       body.errors,
     );
   }
+  if (response.status === 204) {
+    return undefined as T;
+  }
   return (await response.json()) as T;
 }
 
@@ -89,6 +92,10 @@ export const api = {
     request<Job[]>(status ? `/api/jobs?status=${status}` : '/api/jobs'),
   createJob: (input: JobInput) =>
     request<Job>('/api/jobs', { method: 'POST', body: JSON.stringify(input) }),
+  /** Replaces the job's details; the status and applied date stay as they are. */
+  updateJob: (id: number, input: JobInput) =>
+    request<Job>(`/api/jobs/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
+  deleteJob: (id: number) => request<void>(`/api/jobs/${id}`, { method: 'DELETE' }),
   changeStatus: (id: number, status: Status) =>
     request<Job>(`/api/jobs/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
 };

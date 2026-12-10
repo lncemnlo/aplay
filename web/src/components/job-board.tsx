@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { JobForm } from '@/components/job-form';
 import {
@@ -19,6 +19,33 @@ export function JobBoard() {
   const [filter, setFilter] = useState<Status | 'all'>('all');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [editing, setEditing] = useState<Job | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState<number | null>(null);
+  const formPanel = useRef<HTMLElement>(null);
+
+  function startEditing(job: Job) {
+    setEditing(job);
+    setConfirmingDelete(null);
+    // Move focus to the form heading so keyboard and screen reader users land on it.
+    requestAnimationFrame(() => {
+      formPanel.current?.scrollIntoView?.({ block: 'start' });
+      formPanel.current?.querySelector<HTMLElement>('h2')?.focus();
+    });
+  }
+
+  async function deleteJob(job: Job) {
+    try {
+      await api.deleteJob(job.id);
+      setJobs((list) => list?.filter((j) => j.id !== job.id) ?? null);
+      if (editing?.id === job.id) setEditing(null);
+      setNotice(`Deleted ${job.title} at ${job.company}.`);
+      setError('');
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Couldn't delete the job.");
+    } finally {
+      setConfirmingDelete(null);
+    }
+  }
 
   const load = useCallback(async () => {
     try {
@@ -52,14 +79,28 @@ export function JobBoard() {
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
-      <section className="rounded-xl border border-line bg-surface p-5">
-        <JobForm
-          onSubmit={api.createJob}
-          onSaved={(job) => {
-            setJobs((list) => [job, ...(list ?? [])]);
-            setNotice(`Added ${job.title} at ${job.company}.`);
-          }}
-        />
+      <section ref={formPanel} className="rounded-xl border border-line bg-surface p-5">
+        {editing ? (
+          <JobForm
+            key={editing.id}
+            job={editing}
+            onSubmit={(input) => api.updateJob(editing.id, input)}
+            onSaved={(job) => {
+              setJobs((list) => list?.map((j) => (j.id === job.id ? job : j)) ?? null);
+              setEditing(null);
+              setNotice(`Saved ${job.title} at ${job.company}.`);
+            }}
+            onCancel={() => setEditing(null)}
+          />
+        ) : (
+          <JobForm
+            onSubmit={api.createJob}
+            onSaved={(job) => {
+              setJobs((list) => [job, ...(list ?? [])]);
+              setNotice(`Added ${job.title} at ${job.company}.`);
+            }}
+          />
+        )}
       </section>
 
       <section className="grid min-w-0 gap-4" aria-labelledby="jobs-title">
@@ -157,9 +198,54 @@ export function JobBoard() {
                     ))}
                   </ul>
                 ) : null}
-                {job.applied_on ? (
-                  <p className="text-xs text-muted">Applied on {job.applied_on}</p>
-                ) : null}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-muted empty:hidden">
+                    {job.applied_on ? `Applied on ${job.applied_on}` : ''}
+                  </p>
+                  {confirmingDelete === job.id ? (
+                    <div
+                      role="group"
+                      aria-label={`Delete ${job.title} at ${job.company}?`}
+                      className="flex items-center gap-2 text-sm"
+                    >
+                      <span>Delete this job?</span>
+                      <button
+                        type="button"
+                        onClick={() => deleteJob(job)}
+                        className="rounded-lg border border-danger px-3 py-1 font-semibold text-danger"
+                      >
+                        Delete
+                      </button>
+                      <button
+                        type="button"
+                        autoFocus
+                        onClick={() => setConfirmingDelete(null)}
+                        className="rounded-lg border border-line px-3 py-1"
+                      >
+                        Keep
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex gap-2 text-sm">
+                      <button
+                        type="button"
+                        aria-label={`Edit ${job.title} at ${job.company}`}
+                        onClick={() => startEditing(job)}
+                        className="rounded-lg border border-line px-3 py-1"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${job.title} at ${job.company}`}
+                        onClick={() => setConfirmingDelete(job.id)}
+                        className="rounded-lg border border-line px-3 py-1 text-danger"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  )}
+                </div>
               </li>
             ))}
           </ul>

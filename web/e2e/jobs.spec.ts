@@ -24,6 +24,20 @@ async function mockApi(page: Page, initial: Job[] = []) {
       jobs.unshift(job);
       return route.fulfill({ status: 201, json: job });
     }
+    if (request.method() === 'PUT') {
+      const id = Number(url.pathname.split('/')[3]);
+      const job = jobs.find((j) => j.id === id)!;
+      Object.assign(job, request.postDataJSON());
+      return route.fulfill({ json: job });
+    }
+    if (request.method() === 'DELETE') {
+      const id = Number(url.pathname.split('/')[3]);
+      jobs.splice(
+        jobs.findIndex((j) => j.id === id),
+        1,
+      );
+      return route.fulfill({ status: 204 });
+    }
     if (request.method() === 'PATCH') {
       const id = Number(url.pathname.split('/')[3]);
       const job = jobs.find((j) => j.id === id)!;
@@ -60,6 +74,51 @@ test('adds a job and moves it to applied', async ({ page }) => {
   await expect(card).toBeVisible();
   await page.getByRole('button', { name: /^To do 0$/ }).click();
   await expect(page.getByText('No jobs with this status.')).toBeVisible();
+});
+
+test('edits a job, keeps its status, then deletes it after confirming', async ({ page }) => {
+  await mockApi(page, [
+    {
+      id: 1,
+      title: 'Junior .NET Developer',
+      company: 'SD Solutions',
+      location: 'Pasig',
+      setup: 'onsite',
+      pay_min: 30000,
+      pay_max: 40000,
+      stack: ['C#'],
+      source_url: null,
+      notes: null,
+      status: 'applied',
+      applied_on: '2026-12-01',
+      created_at: '',
+      updated_at: '',
+    },
+  ]);
+  await page.goto('/');
+
+  await page.getByRole('button', { name: 'Edit Junior .NET Developer at SD Solutions' }).click();
+  await expect(page.getByRole('heading', { name: 'Edit job' })).toBeFocused();
+  await page.getByLabel('Job title').fill('Junior C# Developer');
+  await page.getByLabel('Setup').selectOption('hybrid');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+
+  const card = page
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('heading', { name: 'Junior C# Developer' }) });
+  await expect(card).toContainText('SD Solutions · Pasig · Hybrid');
+  await expect(card).toContainText('Applied on 2026-12-01');
+  await expect(page.getByText('Saved Junior C# Developer at SD Solutions.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Add a job' })).toBeVisible();
+
+  await card.getByRole('button', { name: /^Delete/ }).click();
+  await card.getByRole('button', { name: 'Keep' }).click();
+  await expect(card).toBeVisible();
+
+  await card.getByRole('button', { name: /^Delete/ }).click();
+  await card.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByText('Deleted Junior C# Developer at SD Solutions.')).toBeVisible();
+  await expect(page.getByText('No jobs yet.')).toBeVisible();
 });
 
 test('explains when the API is down', async ({ page }) => {

@@ -8,7 +8,25 @@ import { parsePesos, parseStack } from '@/lib/format';
 type Props = {
   onSubmit: (input: JobInput) => Promise<Job>;
   onSaved: (job: Job) => void;
+  /** Editing this job: the form starts with its details and offers Cancel. */
+  job?: Job;
+  onCancel?: () => void;
 };
+
+/** The form's text values for an existing job. */
+export function valuesFor(job: Job): typeof EMPTY {
+  return {
+    title: job.title,
+    company: job.company,
+    location: job.location ?? '',
+    setup: job.setup,
+    payMin: job.pay_min === null ? '' : String(job.pay_min),
+    payMax: job.pay_max === null ? '' : String(job.pay_max),
+    stack: job.stack.join(', '),
+    sourceUrl: job.source_url ?? '',
+    notes: job.notes ?? '',
+  };
+}
 
 const EMPTY = {
   title: '',
@@ -25,8 +43,9 @@ const EMPTY = {
 const inputClass =
   'w-full rounded-lg border border-line bg-canvas px-3 py-2 text-ink placeholder:text-muted focus:outline-2 focus:outline-accent aria-[invalid=true]:border-danger';
 
-export function JobForm({ onSubmit, onSaved }: Props) {
-  const [values, setValues] = useState(EMPTY);
+export function JobForm({ onSubmit, onSaved, job, onCancel }: Props) {
+  const editing = job !== undefined;
+  const [values, setValues] = useState(() => (job ? valuesFor(job) : EMPTY));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -60,7 +79,7 @@ export function JobForm({ onSubmit, onSaved }: Props) {
 
     setSaving(true);
     try {
-      const job = await onSubmit({
+      const saved = await onSubmit({
         title: values.title,
         company: values.company,
         location: values.location || null,
@@ -71,9 +90,9 @@ export function JobForm({ onSubmit, onSaved }: Props) {
         source_url: values.sourceUrl.trim() || null,
         notes: values.notes || null,
       });
-      setValues(EMPTY);
+      if (!editing) setValues(EMPTY);
       setErrors({});
-      onSaved(job);
+      onSaved(saved);
     } catch (e) {
       if (e instanceof ApiError) {
         if (e.status === 409) setErrors({ source_url: e.message });
@@ -117,9 +136,9 @@ export function JobForm({ onSubmit, onSaved }: Props) {
   );
 
   return (
-    <form onSubmit={submit} noValidate className="grid gap-4" aria-labelledby="add-job-title">
-      <h2 id="add-job-title" className="text-lg font-semibold">
-        Add a job
+    <form onSubmit={submit} noValidate className="grid gap-4" aria-labelledby="job-form-title">
+      <h2 id="job-form-title" className="text-lg font-semibold" tabIndex={-1}>
+        {editing ? 'Edit job' : 'Add a job'}
       </h2>
       {field('title', 'Job title', 'title', 'title', {
         placeholder: 'Junior Full-Stack Developer',
@@ -179,13 +198,24 @@ export function JobForm({ onSubmit, onSaved }: Props) {
           {formError}
         </p>
       ) : null}
-      <button
-        type="submit"
-        disabled={saving}
-        className="rounded-lg bg-accent px-4 py-2.5 font-semibold text-on-accent disabled:opacity-60"
-      >
-        {saving ? 'Saving…' : 'Add job'}
-      </button>
+      <div className="flex gap-2">
+        <button
+          type="submit"
+          disabled={saving}
+          className="flex-1 rounded-lg bg-accent px-4 py-2.5 font-semibold text-on-accent disabled:opacity-60"
+        >
+          {saving ? 'Saving…' : editing ? 'Save changes' : 'Add job'}
+        </button>
+        {editing && onCancel ? (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-lg border border-line px-4 py-2.5 font-semibold"
+          >
+            Cancel
+          </button>
+        ) : null}
+      </div>
     </form>
   );
 }

@@ -1,13 +1,13 @@
 # Aplay — Progress
 
-Last updated: 2026-12-05
+Last updated: 2026-12-10
 
 ## Milestones
 
 | # | Milestone | Status | Done on | Notes |
 |---|---|---|---|---|
 | M0 | Foundations | Done | 2026-12-01 | FastAPI + SQLAlchemy 2 + PostgreSQL 17 with an Alembic migration (enums, check constraints, unique posting link); add, list, filter and change the status of jobs, with readable error messages; Next.js 16 app with the add form and job list. 14 API tests against a real PostgreSQL database; 7 Vitest tests; 4 Playwright tests (desktop and phone). CI for both. Checked in the browser with the real API: add a job, change status, reload. |
-| M1 | AI extraction and fit | In progress | | Edit and delete jobs in the API (2026-12-05): `PUT /api/jobs/{id}` uses the same validation as adding and keeps the status and applied date; `DELETE /api/jobs/{id}`. 6 new API tests (20 in all). Still to do: edit/delete in the web app; paste a posting → Claude API extracts fields → review → save; skills list; fit check. |
+| M1 | AI extraction and fit | In progress | | Edit and delete jobs in the API (2026-12-05): `PUT /api/jobs/{id}` uses the same validation as adding and keeps the status and applied date; `DELETE /api/jobs/{id}`. 6 new API tests (20 in all). Edit and delete in the web app (2026-12-10): Edit opens the job in the form with Save and Cancel, Delete asks to confirm in place; 1 new Vitest test, 1 new Playwright test on desktop and phone; checked in the browser against the real API. Still to do: paste a posting → Claude API extracts fields → review → save; skills list; fit check. |
 | M2 | Insights | Pending | | |
 | M3 | Release | Pending | | |
 
@@ -23,5 +23,4 @@ Last updated: 2026-12-05
 ## Known issues / limitations
 
 - No AI extraction yet (M1). Jobs are added by hand.
-- Jobs can be edited and deleted through the API, but the web app has no screens for it yet.
 - No sign-in: meant to run locally for one person until v2.

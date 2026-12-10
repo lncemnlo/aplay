@@ -69,6 +69,43 @@ describe('JobForm', () => {
     expect(screen.getByLabelText('Pay from (₱/month)')).toHaveAttribute('aria-invalid', 'true');
   });
 
+  it('edits a job: starts with its details, saves without clearing, and can cancel', async () => {
+    const onSubmit = vi
+      .fn<(input: JobInput) => Promise<Job>>()
+      .mockResolvedValue({ ...saved, title: 'Junior C# Developer' });
+    const onSaved = vi.fn();
+    const onCancel = vi.fn();
+    render(<JobForm job={saved} onSubmit={onSubmit} onSaved={onSaved} onCancel={onCancel} />);
+    const user = userEvent.setup();
+
+    expect(screen.getByRole('heading', { name: 'Edit job' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Job title')).toHaveValue('Junior .NET Developer');
+    expect(screen.getByLabelText('Pay from (₱/month)')).toHaveValue('30000');
+    expect(screen.getByLabelText('Stack (comma-separated)')).toHaveValue('C#, Angular');
+
+    await user.clear(screen.getByLabelText('Job title'));
+    await user.type(screen.getByLabelText('Job title'), 'Junior C# Developer');
+    await user.clear(screen.getByLabelText('Pay to (₱/month)'));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(onSubmit).toHaveBeenCalledWith({
+      title: 'Junior C# Developer',
+      company: 'SD Solutions',
+      location: 'Pasig',
+      setup: 'onsite',
+      pay_min: 30000,
+      pay_max: null,
+      stack: ['C#', 'Angular'],
+      source_url: null,
+      notes: null,
+    });
+    expect(onSaved).toHaveBeenCalledWith({ ...saved, title: 'Junior C# Developer' });
+    expect(screen.getByLabelText('Job title')).toHaveValue('Junior C# Developer');
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onCancel).toHaveBeenCalled();
+  });
+
   it('shows the duplicate-link message under the link field', async () => {
     const onSubmit = vi
       .fn<(input: JobInput) => Promise<Job>>()
