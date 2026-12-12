@@ -7,8 +7,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..db import get_session
-from ..models import Job, Status
-from ..schemas import JobCreate, JobOut, StatusChange
+from ..fit import compare
+from ..models import Job, Skill, Status
+from ..schemas import FitOut, JobCreate, JobOut, StatusChange
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 
@@ -35,6 +36,14 @@ def list_jobs(
 @router.get("/{job_id}", response_model=JobOut)
 def get_job(job_id: int, session: SessionDep):
     return _get_or_404(session, job_id)
+
+
+@router.get("/{job_id}/fit", response_model=FitOut)
+def job_fit(job_id: int, session: SessionDep):
+    """Which of the job's stack you know (matches) and which you don't yet (gaps)."""
+    job = _get_or_404(session, job_id)
+    fit = compare(job.stack, session.scalars(select(Skill.name)))
+    return FitOut(matches=fit.matches, gaps=fit.gaps, total=len(fit.matches) + len(fit.gaps))
 
 
 def _fields(payload: JobCreate) -> dict:

@@ -64,6 +64,14 @@ class SkillsOut(BaseModel):
     names: list[str]
 
 
+class FitOut(BaseModel):
+    """How a job's stack compares with your skills. `total` is 0 when no stack is listed."""
+
+    matches: list[str]
+    gaps: list[str]
+    total: int
+
+
 class StatusChange(BaseModel):
     status: Status
 
