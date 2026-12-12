@@ -5,9 +5,24 @@ type Job = Record<string, unknown> & { id: number; status: string };
 /** A small in-memory stand-in for the FastAPI jobs API. */
 async function mockApi(page: Page, initial: Job[] = []) {
   const jobs = [...initial];
+  let skills: string[] = [];
+  await page.route('**/api/skills', async (route) => {
+    if (route.request().method() === 'PUT') {
+      const names = route.request().postDataJSON().names as string[];
+      skills = names.map((n) => n.trim()).filter(Boolean);
+    }
+    return route.fulfill({ json: { names: skills } });
+  });
   await page.route('**/api/jobs**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
+    if (url.pathname.endsWith('/fit')) {
+      const job = jobs.find((j) => j.id === Number(url.pathname.split('/')[3]))!;
+      const stack = job.stack as string[];
+      const matches = stack.filter((s) => skills.includes(s));
+      const gaps = stack.filter((s) => !skills.includes(s));
+      return route.fulfill({ json: { matches, gaps, total: stack.length } });
+    }
     if (request.method() === 'GET') {
       return route.fulfill({ json: jobs });
     }
@@ -121,8 +136,45 @@ test('edits a job, keeps its status, then deletes it after confirming', async ({
   await expect(page.getByText('No jobs yet.')).toBeVisible();
 });
 
+test('checks the fit, and checks again after the skills change', async ({ page }) => {
+  await mockApi(page, [
+    {
+      id: 1,
+      title: 'Junior Developer',
+      company: 'Acme',
+      location: null,
+      setup: 'remote',
+      pay_min: null,
+      pay_max: null,
+      stack: ['React', 'Docker'],
+      source_url: null,
+      notes: null,
+      status: 'todo',
+      applied_on: null,
+      created_at: '',
+      updated_at: '',
+    },
+  ]);
+  await page.goto('/');
+  const skills = page.getByLabel('What you know, separated by commas');
+  const checkFit = page.getByRole('button', { name: 'Check fit for Junior Developer at Acme' });
+
+  await skills.fill('React');
+  await page.getByRole('button', { name: 'Save skills' }).click();
+  await expect(page.getByText('Saved 1 skill.')).toBeVisible();
+  await checkFit.click();
+  await expect(page.getByText('You match 1 of 2')).toBeVisible();
+  await expect(page.getByText('To learn: Docker')).toBeVisible();
+
+  await skills.fill('React, Docker');
+  await page.getByRole('button', { name: 'Save skills' }).click();
+  await expect(page.getByText('You match 1 of 2')).toBeHidden();
+  await checkFit.click();
+  await expect(page.getByText('You match 2 of 2')).toBeVisible();
+});
+
 test('explains when the API is down', async ({ page }) => {
-  await page.route('**/api/jobs**', (route) => route.abort());
+  await page.route('**/api/**', (route) => route.abort());
   await page.goto('/');
   await expect(page.getByText("Couldn't reach the Aplay API")).toBeVisible();
 });

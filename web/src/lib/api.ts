@@ -49,6 +49,13 @@ export interface JobInput {
   notes: string | null;
 }
 
+/** How a job's stack compares with your skills. `total` is 0 when no stack is listed. */
+export interface Fit {
+  matches: string[];
+  gaps: string[];
+  total: number;
+}
+
 /** An error from the API, with one message overall and one per field (FR-10). */
 export class ApiError extends Error {
   constructor(
@@ -96,6 +103,11 @@ export const api = {
   updateJob: (id: number, input: JobInput) =>
     request<Job>(`/api/jobs/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
   deleteJob: (id: number) => request<void>(`/api/jobs/${id}`, { method: 'DELETE' }),
+  jobFit: (id: number) => request<Fit>(`/api/jobs/${id}/fit`),
+  getSkills: () => request<{ names: string[] }>('/api/skills'),
+  /** Replaces the whole list; returns it cleaned and sorted. */
+  saveSkills: (names: string[]) =>
+    request<{ names: string[] }>('/api/skills', { method: 'PUT', body: JSON.stringify({ names }) }),
   changeStatus: (id: number, status: Status) =>
     request<Job>(`/api/jobs/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
 };

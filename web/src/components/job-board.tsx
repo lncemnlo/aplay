@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { JobFit } from '@/components/job-fit';
 import { JobForm } from '@/components/job-form';
+import { SkillsPanel } from '@/components/skills-panel';
 import {
   api,
   ApiError,
@@ -21,6 +23,8 @@ export function JobBoard() {
   const [notice, setNotice] = useState('');
   const [editing, setEditing] = useState<Job | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState<number | null>(null);
+  // Goes up when the skills are saved, so fit results from the old list disappear.
+  const [skillsVersion, setSkillsVersion] = useState(0);
   const formPanel = useRef<HTMLElement>(null);
 
   function startEditing(job: Job) {
@@ -79,29 +83,34 @@ export function JobBoard() {
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
-      <section ref={formPanel} className="rounded-xl border border-line bg-surface p-5">
-        {editing ? (
-          <JobForm
-            key={editing.id}
-            job={editing}
-            onSubmit={(input) => api.updateJob(editing.id, input)}
-            onSaved={(job) => {
-              setJobs((list) => list?.map((j) => (j.id === job.id ? job : j)) ?? null);
-              setEditing(null);
-              setNotice(`Saved ${job.title} at ${job.company}.`);
-            }}
-            onCancel={() => setEditing(null)}
-          />
-        ) : (
-          <JobForm
-            onSubmit={api.createJob}
-            onSaved={(job) => {
-              setJobs((list) => [job, ...(list ?? [])]);
-              setNotice(`Added ${job.title} at ${job.company}.`);
-            }}
-          />
-        )}
-      </section>
+      <div className="grid gap-6">
+        <section ref={formPanel} className="rounded-xl border border-line bg-surface p-5">
+          {editing ? (
+            <JobForm
+              key={editing.id}
+              job={editing}
+              onSubmit={(input) => api.updateJob(editing.id, input)}
+              onSaved={(job) => {
+                setJobs((list) => list?.map((j) => (j.id === job.id ? job : j)) ?? null);
+                setEditing(null);
+                setNotice(`Saved ${job.title} at ${job.company}.`);
+              }}
+              onCancel={() => setEditing(null)}
+            />
+          ) : (
+            <JobForm
+              onSubmit={api.createJob}
+              onSaved={(job) => {
+                setJobs((list) => [job, ...(list ?? [])]);
+                setNotice(`Added ${job.title} at ${job.company}.`);
+              }}
+            />
+          )}
+        </section>
+        <section className="rounded-xl border border-line bg-surface p-5">
+          <SkillsPanel onSaved={() => setSkillsVersion((v) => v + 1)} />
+        </section>
+      </div>
 
       <section className="grid min-w-0 gap-4" aria-labelledby="jobs-title">
         <div className="flex flex-wrap items-center gap-2">
@@ -197,6 +206,9 @@ export function JobBoard() {
                       </li>
                     ))}
                   </ul>
+                ) : null}
+                {job.stack.length ? (
+                  <JobFit key={`${skillsVersion}:${job.stack.join('|')}`} job={job} />
                 ) : null}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs text-muted empty:hidden">
