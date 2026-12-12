@@ -12,6 +12,7 @@ from sqlalchemy import (
     String,
     Text,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -72,4 +73,19 @@ class Job(Base):
         # FR-06: a posting link can only be tracked once.
         Index("jobs_source_url_unique", "source_url", unique=True),
         Index("jobs_status_idx", "status"),
+    )
+
+
+class Skill(Base):
+    """One thing the job seeker knows, e.g. "React" or "PostgreSQL" (F5)."""
+
+    __tablename__ = "skills"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(60))
+
+    __table_args__ = (
+        CheckConstraint("length(trim(name)) > 0", name="skill_name_not_blank"),
+        # "react" and "React" are the same skill.
+        Index("skills_name_unique", text("lower(name)"), unique=True),
     )

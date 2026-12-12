@@ -55,7 +55,7 @@ def engine():
 @pytest.fixture
 def session(engine) -> Iterator[Session]:
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE jobs RESTART IDENTITY"))
+        conn.execute(text("TRUNCATE jobs, skills RESTART IDENTITY"))
     with sessionmaker(bind=engine, expire_on_commit=False)() as s:
         yield s
 

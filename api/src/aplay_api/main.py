@@ -2,7 +2,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from .routers import jobs
+from .routers import jobs, skills
 
 app = FastAPI(title="Aplay API", version="0.1.0")
 
@@ -39,3 +39,4 @@ def health() -> dict[str, str]:
 
 
 app.include_router(jobs.router)
+app.include_router(skills.router)
